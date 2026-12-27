@@ -1,0 +1,848 @@
+{
+  "id": 142,
+  "documentId": "hccgssfb17oj2vp0f68712ql",
+  "title": "Boost web navigation with client-side prediction",
+  "description": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "text": "Slow websites drive users away. Even well-optimized sites can suffer from sluggish navigation due to poor internet connections or server overload. Achieving consistently fast navigation is challenging. Techniques like prefetching or AI-driven prerendering can help, but they are often inconsistent and resource-intensive. The approach described in this article takes a different path: it creates the illusion that content is already loaded, rather than wastefully preloading it.",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "slug": "boost-web-navigation-with-client-side-prediction",
+  "contentPreview": [
+    {
+      "type": "heading",
+      "level": 2,
+      "children": [
+        {
+          "text": "TL;DR",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "text": "Navigation from an entity list to a detail page can feel instant if the page is rendered optimistically with predicted data that fills the entire viewport, hiding unloaded sections further down. By reusing data from the entity list as predicted content, you avoid additional network requests. Here's ",
+          "type": "text"
+        },
+        {
+          "url": "https://demo.akhmadshin.dev/",
+          "type": "link",
+          "children": [
+            {
+              "text": "an implementation",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "text": " of this idea.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "children": [
+        {
+          "text": "Motivation",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "text": "My goal was to build a site with consistently fast soft (client-side) navigation, regardless of the user's internet speed or CPU performance. Prefetching comes close, but it lacks reliability—if a user clicks a link before the content preloads, they experience a delay. Moreover, prefetching at scale causes significant costs, both financial and environmental.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "children": [
+        {
+          "text": "Not a breakthrough",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "text": "Surely I'm not the first to come up with the idea of \"just instantly displaying the list item data again on the detail page\". But it might be a first article about that. Let ",
+          "type": "text"
+        },
+        {
+          "url": "https://x.com/akhmadshin",
+          "type": "link",
+          "children": [
+            {
+              "text": "me",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "text": " know if you saw any content with related topic.",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "content": [
+    {
+      "__component": "sections.rich-text",
+      "id": 1253,
+      "content": [
+        {
+          "type": "heading",
+          "level": 2,
+          "children": [
+            {
+              "text": "Prefetching and bandwidth fees",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "Prefetching can be wasteful if the preloaded page is never visited or if the prefetched data become stale once used for rendering. Aggressive prefetching drains battery life, wastes internet traffic, and increases hosting costs.",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "Users with a mouse/trackpad can send fewer network requests if prefetching starts once the link is hovered. Libraries like ForesightJS and Guess.js help reduce redundant requests even further by predicting user intentions based on cursor movements.",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "To ensure quick navigation for mobile users, prefetching should work more aggressively, preloading the page as soon as their link enters the viewport. The viewport-based prefetching increases the number of network requests, especially when users scroll a page with an infinite scrolling list.",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "__component": "sections.prefetching-waste",
+      "id": 140,
+      "isEnabled": true
+    },
+    {
+      "__component": "sections.rich-text",
+      "id": 1254,
+      "content": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "Without prefetching, you can scale to 1 million views per month for just $20 (on a single-user account), while prefetching could cost around $300-500. Based on Pro plan limits:",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "format": "unordered",
+          "children": [
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "Available Bandwidth: 1024 GB / 1TB",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "Available  amount of edge requests: 10,000,000 (10 M)",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "Extra bandwidth costs $0.15 per GB over the limit—that's the primary expense (≈90%). Extra Edge Requests cost $2 per million over the limit.",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "__component": "sections.rich-text",
+      "id": 1255,
+      "content": [
+        {
+          "type": "heading",
+          "level": 2,
+          "children": [
+            {
+              "text": "The Problem: Slow Navigation and Unresponsiveness",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "Imagine clicking a link and waiting one second for a server response—the UI freezes, and the site feels broken. For clarity, I've created a simple demo app simulating this delay. In the demo below, click the links to experience the lag. It includes links to a \"Lorem Ipsum\" article and the \"Home\" page.",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "__component": "sections.fake-app",
+      "id": 246,
+      "isOptimistic": false,
+      "withJsChunkPrefetch": true,
+      "withPlaceholderData": false
+    },
+    {
+      "__component": "sections.rich-text",
+      "id": 1256,
+      "content": [
+        {
+          "type": "heading",
+          "level": 2,
+          "children": [
+            {
+              "text": "Solution: Client-side prediction",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "To defeat slow navigation, techniques from gamedev can be used. ",
+              "type": "text"
+            },
+            {
+              "url": "https://en.wikipedia.org/wiki/Client-side_prediction",
+              "type": "link",
+              "children": [
+                {
+                  "text": "Client-side prediction",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "text": " enhances responsiveness by letting the client react instantly to inputs, minimizing perceived lag. While it may cause temporary client-server desync, smoothing techniques help. This translates to optimistic UI updates in web development. Here's a typical flow:",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "format": "ordered",
+          "children": [
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "User clicks a link or button (e.g., \"Like\").",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "The UI updates instantly with a predicted outcome (e.g., Like count +1).",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "A background request is sent to the server.",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "The UI syncs with the server response, adjusting as needed.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "Use this only if you're at least 97% confident the prediction will succeed and the server won't error. When implementing, follow these guidelines:",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "format": "unordered",
+          "children": [
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "Synchronize with Server Response: Always update the UI to match the actual response, even if it causes brief flashes.",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "Avoid doing predictions for sensitive or rapidly changing data; render a skeleton instead.",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "Handle Errors Gracefully: On server errors, show an appropriate message—either instead of or after the predicted content.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "__component": "sections.rich-text",
+      "id": 1257,
+      "content": [
+        {
+          "type": "heading",
+          "level": 2,
+          "children": [
+            {
+              "text": "Performance illusion",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "That technique hides loading sections by putting them deeper into page view. In most cases, users never see loading sections unless they scroll very quickly. Even if they do notice, engaging with predicted content beats staring at a blank screen. The demo app below shows that illusion in action.",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "In the demo, app clicking an article card leads to a detail page that shows the same thumbnail, title, and description. The home page fetches a list of articles with partial data; the detail page fetches the article object with full data. ",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "Reuse data from list requests to render the detail page optimistically—the more data list requests have, the more content can be rendered optimistically. ",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "__component": "sections.fake-app",
+      "id": 247,
+      "isOptimistic": true,
+      "withJsChunkPrefetch": true,
+      "withPlaceholderData": true
+    },
+    {
+      "__component": "sections.rich-text",
+      "id": 1258,
+      "content": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "It's like a waiter serving an aperitivo while the main course prepares.",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "format": "unordered",
+          "children": [
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "Traditional Navigation: Click → Wait → Render.",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "Prefetching: Preload → Click → Render.",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "Optimistic UI Navigation: Click → Render Predicted Data → Sync with server response.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "That optimization allows server response slower while the user is distracted with predicted content, which can be useful for load balancing.",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "__component": "sections.rich-text",
+      "id": 1259,
+      "content": [
+        {
+          "type": "heading",
+          "level": 2,
+          "children": [
+            {
+              "text": "Interaction to next paint for 16-48ms",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "React is pretty fast; soft navigation between two pages can take around 32-48 ms on a mid-tier mobile phone (try to navigate through the ",
+              "type": "text"
+            },
+            {
+              "url": "https://demo.akhmadshin.dev/",
+              "type": "link",
+              "children": [
+                {
+                  "text": "demo",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "text": " with a throttled CPU via dev tools). With Solid.js, INP can be even lower (16-24 ms).",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "Real-world apps are heavy, and navigation can still take more than 100 ms to complete, even if network delays are eliminated. To reduce INP time, try to make the opened page gradually interactive.",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "Add icing on the cake with the View Transition API, and navigation will feel seamless, like flipping through a magazine, boosting engagement and exploration.",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "__component": "sections.image",
+      "id": 140,
+      "description": null,
+      "image": {
+        "id": 2,
+        "documentId": "eof7phjshbumnws46hievsck",
+        "thumbhash": "Y/gNDYB2g2lwqIaJlmeId4h/O9DW",
+        "url": "https://rational-boot-74fd6e2d7b.media.strapiapp.com/faune_magazine_DQP_03_Vq78_Z4_unsplash_e40c853b0b.jpg",
+        "alternativeText": null,
+        "height": 1268,
+        "width": 1920
+      }
+    },
+    {
+      "__component": "sections.rich-text",
+      "id": 1260,
+      "content": [
+        {
+          "type": "heading",
+          "level": 2,
+          "children": [
+            {
+              "text": "Drawbacks of that approach",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "No solution is perfect. Trade-offs include:",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "format": "unordered",
+          "children": [
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "Flash of outdated Content: can be seen if listing page displays stale content. Minimize those risks by setting staleTime to one minute or use WebSockets/SSE for rapidly changing data.",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "Increased Entity List Response Size: More predicted data in lists means larger responses.",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "text": "RAM usage. Storing predicted data consumes memory; avoid for pages with thousands of links.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "__component": "sections.rich-text",
+      "id": 1261,
+      "content": [
+        {
+          "type": "heading",
+          "level": 2,
+          "children": [
+            {
+              "text": "Implementation",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "In this ",
+              "type": "text"
+            },
+            {
+              "url": "https://github.com/akhmadshin/start-perfect-navigation-media",
+              "type": "link",
+              "children": [
+                {
+                  "text": "starter",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "text": ", I aimed for seamless navigation from listings to detail pages. The project includes numerous micro-optimizations:",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "format": "unordered",
+          "children": [
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "bold": true,
+                  "text": "Seamless navigation",
+                  "type": "text"
+                },
+                {
+                  "text": ": optimistic UI with client-side prediction for synchronous transitions. ",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "bold": true,
+                  "text": "Optimized responsive images",
+                  "type": "text"
+                },
+                {
+                  "text": ": Using ThumbHash for placeholders and preloading strategies to speed up loading.",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "bold": true,
+                  "text": "SSR to SPA transition",
+                  "type": "text"
+                },
+                {
+                  "text": ": During soft navigation, route data requests run through React Query for efficient caching. Achieved by using createIsomorphicFn with empty actions on the client as the route loader. ",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "bold": true,
+                  "text": "Route chunk preloading",
+                  "type": "text"
+                },
+                {
+                  "text": ": Automatically preloads JS route chunks during initial load to reduce navigation latency. ",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "bold": true,
+                  "text": "Granular optimistic UI",
+                  "type": "text"
+                },
+                {
+                  "text": ": Leverages React Query for precise management of optimistic updates. ",
+                  "type": "text"
+                }
+              ]
+            },
+            {
+              "type": "list-item",
+              "children": [
+                {
+                  "bold": true,
+                  "text": "View Transitions API",
+                  "type": "text"
+                },
+                {
+                  "text": ": Demonstrates complex animations of multiple elements during soft navigation.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "Bellow I will describe key features of this starter.",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "__component": "sections.code",
+      "id": 352,
+      "content": "const myLoader = createIsomorphicFn()\n  .server(async ({ params: { postId }, context }) => {\n    const data = await context.queryClient.ensureQueryData(\n      blogItemPageOptions(postId),\n    )\n    return {\n      title: data.attributes.title,\n    }\n  })\n  .client(() => {})",
+      "description": [
+        {
+          "type": "heading",
+          "level": 3,
+          "children": [
+            {
+              "text": "Isomorphic loader function",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "Loaders use `createIsomorphicFn`. On server, they await requests for HTML generation; on client, they skip to let React Query handle fetching. This keeps Node.js idle during soft navigations, improving sustainability.",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "__component": "sections.code",
+      "id": 353,
+      "content": "import { ParentComponent } from '@/types/general';\nimport React from 'react';\nimport { \n  ErrorRouteComponent, \n  NotFoundRouteComponent \n} from '@tanstack/react-router';\n\ninterface Props {\n  notFoundComponent?: NotFoundRouteComponent;\n  errorComponent?: ErrorRouteComponent | false | null;\n  error: Error & { isNotFound: boolean } | Error | null;\n}\nexport const WithErrorHandler: ParentComponent<Props> = ({\n  errorComponent: ErrorComponent,\n  notFoundComponent: NotFoundComponent,\n  error,\n  children \n}) => {\n  if (error) {\n    if ('isNotFound' in error && error.isNotFound) {\n      return NotFoundComponent ? <NotFoundComponent data={{}} /> : null;\n    }\n    return ErrorComponent ? \n      <ErrorComponent reset={() => {}} error={error} /> : \n      null;\n  }\n  return children\n}",
+      "description": [
+        {
+          "type": "heading",
+          "level": 3,
+          "children": [
+            {
+              "text": "Error handler HOC",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "By skipping network calls during soft navigation, we need to explicitly handle network errors on the client. To achieve it, I created WithErrorHandler component, that wraps page view.",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "__component": "sections.code",
+      "id": 354,
+      "content": "import React, { PropsWithChildren } from 'react';\nimport { Link as TanstackLink, LinkProps } from '@tanstack/react-router';\nimport { setPlaceholderData } from '@/singletones/placeholderData';\n\ntype Props = LinkProps & \n  React.AnchorHTMLAttributes<HTMLAnchorElement> & {\n  placeholderData?: object;\n}\n\nexport const Link: React.FC<PropsWithChildren<Props>> = ({\n  children,\n  onClick,\n  placeholderData,\n  hash,\n  ...props\n}) => {\n  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {\n    if (onClick) {\n      onClick(e);\n    }\n\n    setPlaceholderData(placeholderData);\n  }\n\n  return (\n    <TanstackLink\n      onClick={handleClick}\n      {...props}\n    >\n      {children}\n    </TanstackLink>\n  )\n}",
+      "description": [
+        {
+          "type": "heading",
+          "level": 3,
+          "children": [
+            {
+              "text": "Custom Link component",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "This wraps TanStack's Link, adding a placeholderData prop. On click, it updates a singleton with predicted data for optimistic rendering.",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "__component": "sections.rich-text",
+      "id": 1262,
+      "content": [
+        {
+          "type": "heading",
+          "level": 2,
+          "children": [
+            {
+              "text": "Conclusion",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "text": "Optimistic UI with predicted data creates the illusion of fast navigation. When successful, it delights users, increases engagement, and improves Web Vitals. But failed predictions can confuse and harm reputation. Risk of failed predictions can be reduced with 60-second staleTime or WebSockets.",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "thumbnail": {
+    "id": 1,
+    "documentId": "e85vgrl1nevu5307iqs7b4w3",
+    "thumbhash": "TCgGFIKJpHmAd2h3eHv3l5oGag==",
+    "url": "https://rational-boot-74fd6e2d7b.media.strapiapp.com/optimistic_navigation_performance_illusion_eb55535ed8.jpg",
+    "alternativeText": null,
+    "height": 1080,
+    "width": 1920
+  },
+  "seo": {
+    "id": 140,
+    "metaTitle": "Boost Web Performance with client-side prediction",
+    "metaDescription": "Learn how to boost perceived web performance with client-side prediction to reduce bounce rates and increase user engagement."
+  }
+}
