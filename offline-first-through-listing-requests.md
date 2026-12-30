@@ -18,7 +18,7 @@ A list response carries a resume token. The subscription starts at that token, s
 
 The store is durable on the device. The entity page never has a request of its own. A click inside the running application reads the store and shows the entity at once.
 
-A hard reload, a pasted link, and a new tab are the same entry. If a snapshot is already on the device, the screen paints it at once. The root still requests the full list, and that response replaces the snapshot. Someone who opened one entity still waits for every entity before the screen is current.
+A hard reload, a pasted link, and a new tab are the same entry. If a snapshot is already on the device, the screen paints it at once. The root still requests the full list, and that response replaces the snapshot only when it is newer than what the store has already applied. Someone who opened one entity still waits for every entity before the screen is current.
 
 If the device has no snapshot, the page waits until the root's list returns. There is nothing else to paint.
 
@@ -32,7 +32,7 @@ Durability is the added requirement. The store is durable on the device, and the
 
 With no network, the root does not request the list and does not open the subscription. The screen paints the snapshot it has. The user sees a "You're offline" message and the date that snapshot was downloaded. The entities on screen are that list.
 
-Coming back online is the ordinary start. The root requests the list, the response replaces the store, and the subscription opens again.
+Coming back online is the ordinary start. The root requests the list and subscribes again from the resume token in that response. The response replaces the store only when it is newer than what the store has already applied.
 
 ## Brotli compresses the list
 
