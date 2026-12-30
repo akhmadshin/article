@@ -40,9 +40,13 @@ The list is one JSON response, and the same field names repeat. With short field
 
 ## What stays outside this flow
 
-A piece that is too large, or that changes on its own, stays on a separate request. The screen can open without it. Creating and editing still go to the server. The next list response, or the next message, brings the result back into the store.
+A file's bytes stay on a separate request. A long history stays on a separate request. A value that changes on its own clock stays on a separate request. A value that differs for every viewer stays on a separate request. The screen can open without the extra piece.
 
-An entity that has never arrived in a list or in a message is not in the store. Opening it does not go and fetch it.
+An entity that has never arrived in a list or in a message is not in the store. Opening it does not go and fetch it. When the list has returned and the id is absent, the page says the record is not on this device. When a message removes the open entity, the page follows the store and shows that same absence.
+
+Creating and editing still go to the server. The stored list is the read model. This design does not queue writes. Offline keeps the record readable and leaves the edit until the server is reachable. The next list response, or the next message, brings the server result back into the store.
+
+A row the list never carried, on a catalog too large for one response, is a detail request. That request is outside this flow.
 
 ## Conclusion
 
