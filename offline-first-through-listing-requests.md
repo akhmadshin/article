@@ -4,7 +4,7 @@ Data for a screen arrives in two steps. First a list. Then a live subscription. 
 
 ## The list is a snapshot
 
-The root of the application requests the list of entities. The list page does not, and the entity page does not. Each item is the whole entity the screen shows. The client stores the response. Every screen reads that store. Opening an item finds it by id and draws it. The open does not send another request.
+The root of the application requests the list of entities. The list page does not, and the entity page does not. Each item is the whole entity the detail screen shows. The client stores the response. Every screen reads that store. Opening an item finds it by id and draws it. Soft navigation does not send another network request.
 
 ## The subscription is the stream
 
@@ -20,7 +20,17 @@ A click inside the running application reads the store and shows the entity at o
 
 If the subscription drops, the client requests the list again. That response replaces the store. Then the client subscribes again. Until the new list arrives, the screen keeps reading the store it already has.
 
-With no network, the client does not open the subscription. The last snapshot stays readable, and an item already in it still opens.
+## Offline is the same read
+
+Offline took nothing new. The screen already reads the store, and the store already holds the whole entity. The store stays on the device, so the last list is still there when the network is gone.
+
+With no network, the root does not request the list and does not open the subscription. A click finds the entity by id, the same lookup as online. The user sees a "You're offline" message and the date the last list of entities was downloaded. The entities on screen are that list.
+
+Coming back online is the ordinary start. The root requests the list, the response replaces the store, and the subscription opens again.
+
+## Brotli compresses the list
+
+The list is one JSON response, and the same field names repeat. When no field holds a very long text, Brotli compresses that response by 100 to 200 times. Replacing JSON with Protobuf sometimes compresses the data another two or three times.
 
 ## What stays outside this flow
 
@@ -30,4 +40,4 @@ An entity that has never arrived in a list or in a message is not in the store. 
 
 ## Conclusion
 
-One list response fills the store. One subscription keeps that store current. The screen reads the store, including the page opened from the list. A detail request is not part of this flow. The cost is a hard reload: the entity page waits for the list the root requests.
+One list response fills the store. One subscription keeps that store current. The screen reads the store, including the page opened from the list. A detail request is not part of this flow, and offline is that same read with the list request and the subscription left idle. The cost is a hard reload: the entity page waits for the list the root requests.
