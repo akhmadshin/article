@@ -1,22 +1,19 @@
 # Offline-first through the listing request
 
-A detail page can be instant, live, and rich when the listing request returns the whole record. The client stores that response. Soft navigation and hard navigation both read the store. A live update writes the same store. The detail request is gone.
-
-Soft navigation is a click that stays inside the client. Hard navigation is a reload, a link opened fresh, or the app started again.
+A detail page can be instant, live, and rich when the listing request returns the whole record. The client stores that response. A click on a card finds the record by id and draws it. A live update writes the same store. The detail request is gone.
 
 ## Two approaches
 
-**The default.** The listing returns a short row: a title, a status, a date. The detail page loads the record with its own request. Soft navigation waits on that request. Hard navigation waits on it again. The row stays thin so the list stays fast, and the card on the list cannot carry the fields the page needs. A live update can change the row. The open page is a second copy, and it moves only when its own request runs.
+**The default.** The listing returns a short row: a title, a status, a date. Clicking the card loads the record with its own request, and the page waits on that request. The row stays thin so the list stays fast, and the card cannot carry the fields the page needs. A live update can change the row. The open page is a second copy, and it moves only when its own request runs.
 
-**The whole record.** The listing response includes every field an ordinary visit to the detail page shows. The client stores it, one record per id. Soft navigation finds the id and draws the record. Hard navigation draws the same record from the store, then loads the list again and replaces each stored record with the new copy. A live update replaces that stored record, so the list and the open page move together. There is no detail request on either path.
+**The whole record.** The listing response includes every field an ordinary visit to the detail page shows. The client stores it, one record per id. Clicking the card finds the id and draws the record. A live update replaces that stored record, so the card and the open page move together. The click makes no detail request.
 
-|                 | Default                                      | Whole record in the list                                      |
-| --------------- | -------------------------------------------- | ------------------------------------------------------------- |
-| Soft navigation | Wait for the detail request                  | Draw the stored record                                        |
-| Hard navigation | Wait for the detail request again            | Draw the stored record, then refresh the list                 |
-| Live update     | The row changes; the open page fetches again | One stored record changes; the list and the page both show it |
-| The card        | Title, status, date                          | The same fields the page shows                                |
-| Detail request  | One per open                                 | None                                                          |
+|                | Default                                       | Whole record in the list                                      |
+| -------------- | --------------------------------------------- | ------------------------------------------------------------- |
+| Card click     | Wait for the detail request                   | Draw the stored record                                        |
+| Live update    | The card changes; the open page fetches again | One stored record changes; the card and the page both show it |
+| The card       | Title, status, date                           | The same fields the page shows                                |
+| Detail request | One per click                                 | None                                                          |
 
 ```text
 open(id):
@@ -33,21 +30,21 @@ on live update(record):
   store[record.id] = record
 ```
 
-An id that has never arrived in a listing, and has never arrived as a live update, has nothing to render. A new record reaches the device as a whole record, in the same shape as a row of the list. The page does not go and fetch it.
+An id that has never arrived in a listing, and has never arrived as a live update, has nothing to render. A new record reaches the device as a whole record, in the same shape as a card. The page does not go and fetch it.
 
-On a cold start the store is empty, so the first paint waits on one listing request. That single response fills every page the list can open. After that, soft navigation and hard navigation both paint from the device. The default pays for the list and then pays again for each record.
+The list pays once. The default pays for the list and then pays again for every card the user opens.
 
 ## Real time is the same copy
 
-The live channel and the listing write one store. While the connection is up, updates fill the gap between listing responses, including while a page is open and including for a record that is only visible as a card. After a disconnect, the next listing response replaces the stored records, and the live channel continues from there.
+The live channel and the listing write one store. While the connection is up, updates fill the gap between listing responses, on the card and on the page that card opened. After a disconnect, the next listing response replaces the stored records, and the live channel continues from there.
 
-Offline, the device reads the store and does not dial. The records already received open again, on a click and on a reload, because their bytes never left the device. A live update that arrived before the drop is already part of that copy.
+Offline, the device reads the store and does not dial. A card this device has already received opens again, because its bytes never left the device. A live update that arrived before the drop is already part of that copy.
 
 ## Rich cards
 
 The default list can afford a title, a status, and a date. Comments, people, related records, file names, and permissions wait behind the detail request, so the card stays a summary of the page.
 
-When the listing already carries those fields, the card and the page are the same document. The card can show them. Opening it reveals nothing the list did not already hold, and a live update refreshes the card and the page from the same write. The list is still one request.
+When the listing already carries those fields, the card and the page are the same document. The card can show them. Clicking it reveals nothing the list did not already hold, and a live update refreshes the card and the page from the same write. The list is still one request.
 
 ## The response stays small
 
@@ -57,7 +54,7 @@ A list that ships full records usually shows 30 to 100 of them, and the page is 
 
 Many products never show more than about a thousand records: a team's tasks, the devices on one site, a short catalog, a patient's recent visits. Those lists can carry the whole record. After Brotli, the response is still one small request.
 
-Leave the heavy parts off the page. A long history log, a file's bytes, a value that changes every few seconds, or a value that differs for every viewer, stays on its own request. Those requests are for a piece the page can open without. They are not a detail request, and the page does not wait on them.
+Leave the heavy parts off the page. A long history log, a file's bytes, a value that changes every few seconds, or a value that differs for every viewer, stays on its own request. Those requests are for a piece the page can open without. They are not a detail request, and the click does not wait on them.
 
 ## Where this fits
 
@@ -71,4 +68,4 @@ Queuing those writes for later is a different design. Replaying an edit after th
 
 ## Conclusion
 
-Send the whole record in the listing request, leave the heavy and the volatile fields off that response, and compress it. Soft navigation and hard navigation become a lookup in one store. Live updates write that store, so the card and the page stay current together. The card can show the fields the page shows, because the list already paid for them. The detail request is gone. For a list of a few hundred rows, Brotli keeps that response around the size of a small image.
+Send the whole record in the listing request, leave the heavy and the volatile fields off that response, and compress it. Clicking a card becomes a lookup in that response. Live updates write the same store, so the card and the page stay current together. The card can show the fields the page shows, because the list already paid for them. The detail request is gone. For a list of a few hundred rows, Brotli keeps that response around the size of a small image.
