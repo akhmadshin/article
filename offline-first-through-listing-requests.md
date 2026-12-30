@@ -10,13 +10,13 @@ Soft navigation is a click that stays inside the client. Hard navigation is a re
 
 **The whole record.** The listing response includes every field an ordinary visit to the detail page shows. The client stores it, one record per id. Soft navigation finds the id and draws the record. Hard navigation draws the same record from the store, then loads the list again and replaces each stored record with the new copy. A live update replaces that stored record, so the list and the open page move together. There is no detail request on either path.
 
-| | Default | Whole record in the list |
-| --- | --- | --- |
-| Soft navigation | Wait for the detail request | Draw the stored record |
-| Hard navigation | Wait for the detail request again | Draw the stored record, then refresh the list |
-| Live update | The row changes; the open page fetches again | One stored record changes; the list and the page both show it |
-| The card | Title, status, date | The same fields the page shows |
-| Detail request | One per open | None |
+|                 | Default                                      | Whole record in the list                                      |
+| --------------- | -------------------------------------------- | ------------------------------------------------------------- |
+| Soft navigation | Wait for the detail request                  | Draw the stored record                                        |
+| Hard navigation | Wait for the detail request again            | Draw the stored record, then refresh the list                 |
+| Live update     | The row changes; the open page fetches again | One stored record changes; the list and the page both show it |
+| The card        | Title, status, date                          | The same fields the page shows                                |
+| Detail request  | One per open                                 | None                                                          |
 
 ```text
 open(id):
