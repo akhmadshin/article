@@ -1,68 +1,29 @@
 # You might not need detail requests
 
-A card click usually does two things. It opens the record, and it asks the server for the document the page will show. The list already returned a row for that id. On a bounded list, that second request is often spare.
+Data for a screen arrives in two steps. First a list. Then a live subscription. Both write one local store, and the screen reads only that store.
 
-Send the whole record in the listing response and store it. The click finds the id and draws the page. The card can show what the page shows, because the list already paid for it. The same store is what opens the record when the network is gone.
+## The list is a snapshot
 
-## What the detail request is doing
+The client requests the list of entities. Each item is the whole entity the screen shows. The client stores the response. The list on screen is that store. Opening an item finds it by id and draws it. The open does not send another request.
 
-The usual listing returns a short row: a title, a status, a date. The rest of the record lives on a detail endpoint, and the click waits for it. The row stays thin so the list stays fast, which is why the card cannot carry the fields the page needs. The open page is a second copy of a record the list already named.
+## The subscription is the stream
 
-That split made sense when a list was a table of labels and the page was a different document. It is a weaker fit when the card and the page show the same record, and the list is short enough to carry it.
+After the list is stored, the client opens a WebSocket subscription for that entity. The connection stays open. A message adds an entity, replaces one, or removes one. The store changes, and the screen follows the store. The message does not cause a request for that entity.
 
-## Two ways to open a card
+The list and the open page stay in agreement because they are two views of one copy.
 
-**With a detail request.** The click loads the record. The page waits. Offline, a card this device has only seen as a row has nothing to draw.
+## When the stream stops
 
-**Without one.** The listing response includes every field an ordinary visit to the page shows. The client stores it, one record per id. The click finds the id and draws the record. Offline, that same copy still opens, because its bytes never left the device.
+If the subscription drops, the client requests the list again. That response replaces the store. Then the client subscribes again. Until the new list arrives, the screen keeps reading the store it already has.
 
-|                   | Detail request             | Whole record in the list       |
-| ----------------- | -------------------------- | ------------------------------ |
-| Card click        | Wait for the record        | Draw the stored record         |
-| Offline click     | The page was never fetched | Draw the stored record         |
-| The card          | Title, status, date        | The same fields the page shows |
-| Requests on click | One                        | None                           |
+With no network, the client does not open the subscription. The last snapshot stays readable, and an item already in it still opens.
 
-```text
-open(id):
-  record = store[id]
-  if record exists:
-    show record
-    return
-  show "not on this device yet"
+## What stays outside this flow
 
-on listing(page):
-  replace store with page
-```
+A piece that is too large, or that changes on its own, stays on a separate request. The screen can open without it. Creating and editing still go to the server. The next list response, or the next message, brings the result back into the store.
 
-An id that has never arrived in a listing has nothing to render. The page does not go and fetch it.
-
-The list pays once. A detail request charges that cost again on every click. When the network returns, load the list again and replace each stored record with the new copy.
-
-## The card can match the page
-
-A detail request is also what keeps the card thin. Comments, people, related records, file names, and permissions wait behind it, so the card stays a summary of the page.
-
-When the listing already carries those fields, the card and the page are the same document. The card can show them. The click reveals nothing the list did not already hold. The list is still one request.
-
-## The list can carry the record
-
-Full records sound large. On a list that fits one screen, most of that size is repetition, and compression takes it away. Protobuf and Brotli together shrink a listing response by 50 to 200 times. Often Brotli on the JSON you already send is enough.
-
-A list that ships full records usually shows 30 to 100 of them, and the page is capped around 200. Two hundred complete records come back at about 50 KB with Brotli.
-
-Many products never show more than about a thousand records: a team's tasks, the devices on one site, a short catalog, a patient's recent visits. Those lists can carry the whole record. After Brotli, the response is still one small request. The detail endpoint was saving a cost the listing can already pay.
-
-## When you still want a request
-
-The title says "might." A few requests still earn their place, and none of them is the request that paints the page.
-
-A long history log, a file's bytes, a value that changes every few seconds, or a value that differs for every viewer stays on its own request. The page can open without that piece, and the click does not wait on it.
-
-Past the cap, the device keeps the records it was actually given. A narrower query is how the rest arrive. A catalog of tens of thousands does not belong in one page, and a detail request is a fair way to open a row the list never carried.
-
-Creating and editing still go to the server. The stored list is the read model. A stored record grows older than the server until the next listing response replaces it. Queuing those writes for later is a different design. Replaying an edit after the link returns can land on a record someone else has already changed. For many products the honest offline behavior is to keep the record readable and leave the edit until the server is reachable. A screen that is filled entirely on the spot, where the link is often gone for the whole visit, can keep a short queue of its own. That queue is local to that screen.
+An entity that has never arrived in a list or in a message is not in the store. Opening it does not go and fetch it.
 
 ## Conclusion
 
-You might not need a detail request. On a personal, bounded list, send the whole record in the listing, leave the heavy and the volatile fields on their own requests, and compress it. The click becomes a lookup, online and offline. The card can be as rich as the page. For a few hundred rows, Brotli keeps that response around the size of a small image.
+One list response fills the store. One subscription keeps that store current. The screen reads the store, including the page opened from the list. A detail request is not part of this flow.
