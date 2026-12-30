@@ -8,9 +8,11 @@ The root of the application requests the list of entities. The list page does no
 
 ## The subscription is the stream
 
-After the list is stored, the client opens a WebSocket subscription for that entity. The connection stays open. A message adds an entity, replaces one, or removes one. The store changes, and the screen follows the store. The message does not cause a request for that entity.
+The root owns one collection subscription. It opens after the list is applied. A message adds an entity, replaces one, or removes one. The store changes, and the screen follows the store. The message does not cause a request. Opening an item does not send a subscription of its own.
 
-The list and the open page stay in agreement because they are two views of one copy.
+The list and the open page stay two views of one copy.
+
+A list response carries a resume token. The subscription starts at that token, so a change that happened after the snapshot is not lost.
 
 ## The store stays on the device
 
@@ -22,7 +24,7 @@ If the device has no snapshot, the page waits until the root's list returns. The
 
 ## When the stream stops
 
-If the subscription drops, the client requests the list again. That response replaces the store. Then the client subscribes again. Until the new list arrives, the screen keeps reading the store it already has.
+If the subscription drops, the client requests the list again and subscribes again from the new token. The response replaces the store only when it is newer than what the store has already applied. Until that response arrives, the screen keeps reading the store it already has.
 
 ## Offline is the same read
 
@@ -34,7 +36,7 @@ Coming back online is the ordinary start. The root requests the list, the respon
 
 ## Brotli compresses the list
 
-The list is one JSON response, and the same field names repeat. When no field holds a very long text, Brotli compresses that response by 100 to 200 times. Replacing JSON with Protobuf sometimes compresses the data another two or three times.
+The list is one JSON response, and the same field names repeat. With short fields and no long text, Brotli removes most of that repetition, which is why a bounded list of full records can stay a small response. Protobuf can shrink those same records further by dropping the repeated names before compression. The store the client keeps is the parsed list. Compression does not shrink that memory.
 
 ## What stays outside this flow
 
