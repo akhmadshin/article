@@ -1,6 +1,6 @@
 # You might not need detail requests
 
-Data for a screen arrives in two steps. First a list. Then a live subscription. Both write one local store, and the screen reads only that store. This flow is for a bounded list, one the client can store in full.
+With a connection, data for a screen arrives in two steps. First a list. Then a live subscription. Both write one local store, and the screen reads only that store. Offline sends neither. This flow is for a bounded list, one the client can store in full.
 
 ## The list is a snapshot
 
@@ -50,4 +50,4 @@ A row the list never carried, on a catalog too large for one response, is a deta
 
 ## Conclusion
 
-One list response fills the store. One subscription keeps that store current. The screen reads the store, including the page opened from the list. A detail request is not part of this flow, and offline is that same read with the list request and the subscription left idle. A device with no snapshot waits for the list the root requests. A device with a snapshot shows it until that list replaces it.
+One list response fills the store. One subscription keeps that store current. The screen reads the store, including the page opened from the list. Offline is that same read with the list request and the subscription left idle. A device with no snapshot waits for the list the root requests. A device with a snapshot shows it until that list replaces it. Use this flow when the working set is the whole list and each row carries the fields the screen shows. Keep a detail request when the list is only a page of cards, when the catalog is too large for one response, or when the row never arrived in the list or the stream.
