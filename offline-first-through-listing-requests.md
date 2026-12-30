@@ -1,10 +1,10 @@
 # You might not need detail requests
 
-Data for a screen arrives in two steps. First a list. Then a live subscription. Both write one local store, and the screen reads only that store.
+Data for a screen arrives in two steps. First a list. Then a live subscription. Both write one local store, and the screen reads only that store. This flow is for a bounded list, one the client can store in full.
 
 ## The list is a snapshot
 
-The root of the application requests the list of entities. The list page does not, and the entity page does not. Each item is the whole entity the detail screen shows. The client stores the response. Every screen reads that store. Opening an item finds it by id and draws it. Soft navigation does not send another network request.
+The root of the application requests the list of entities. The list page does not, and the entity page does not. Each item carries every field the detail screen shows. The list that fits this flow is a bounded working set, on the order of tens or a few hundred records: a team's tasks, the devices on one site, a short catalog, a patient's recent visits. A catalog of tens of thousands does not belong in one response. The client stores the response. Every screen reads that store. Opening an item finds it by id and draws it. Soft navigation does not send another network request.
 
 ## The subscription is the stream
 
