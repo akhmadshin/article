@@ -4,13 +4,17 @@ Data for a screen arrives in two steps. First a list. Then a live subscription. 
 
 ## The list is a snapshot
 
-The client requests the list of entities. Each item is the whole entity the screen shows. The client stores the response. The list on screen is that store. Opening an item finds it by id and draws it. The open does not send another request.
+The root of the application requests the list of entities. The list page does not, and the entity page does not. Each item is the whole entity the screen shows. The client stores the response. Every screen reads that store. Opening an item finds it by id and draws it. The open does not send another request.
 
 ## The subscription is the stream
 
 After the list is stored, the client opens a WebSocket subscription for that entity. The connection stays open. A message adds an entity, replaces one, or removes one. The store changes, and the screen follows the store. The message does not cause a request for that entity.
 
 The list and the open page stay in agreement because they are two views of one copy.
+
+## A hard reload waits for the list
+
+A click inside the running application reads the store and shows the entity at once. A hard reload of the entity page is different. The store is empty again, and that page has no request of its own. The root starts the list request, and the page waits until the whole list returns. Someone who reloaded one entity waits for every entity in the list.
 
 ## When the stream stops
 
@@ -26,4 +30,4 @@ An entity that has never arrived in a list or in a message is not in the store. 
 
 ## Conclusion
 
-One list response fills the store. One subscription keeps that store current. The screen reads the store, including the page opened from the list. A detail request is not part of this flow.
+One list response fills the store. One subscription keeps that store current. The screen reads the store, including the page opened from the list. A detail request is not part of this flow. The cost is a hard reload: the entity page waits for the list the root requests.
