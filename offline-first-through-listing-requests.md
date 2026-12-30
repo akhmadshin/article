@@ -12,9 +12,13 @@ After the list is stored, the client opens a WebSocket subscription for that ent
 
 The list and the open page stay in agreement because they are two views of one copy.
 
-## A hard reload waits for the list
+## The store stays on the device
 
-A click inside the running application reads the store and shows the entity at once. A hard reload of the entity page is different. The store is empty again, and that page has no request of its own. The root starts the list request, and the page waits until the whole list returns. Someone who reloaded one entity waits for every entity in the list.
+The store is durable on the device. The entity page never has a request of its own. A click inside the running application reads the store and shows the entity at once.
+
+A hard reload, a pasted link, and a new tab are the same entry. If a snapshot is already on the device, the screen paints it at once. The root still requests the full list, and that response replaces the snapshot. Someone who opened one entity still waits for every entity before the screen is current.
+
+If the device has no snapshot, the page waits until the root's list returns. There is nothing else to paint.
 
 ## When the stream stops
 
@@ -22,9 +26,9 @@ If the subscription drops, the client requests the list again. That response rep
 
 ## Offline is the same read
 
-Offline took nothing new. The screen already reads the store, and the store already holds the whole entity. The store stays on the device, so the last list is still there when the network is gone.
+Durability is the added requirement. The store is durable on the device, and the entity page never has a request of its own. The read is the same lookup the screen already uses.
 
-With no network, the root does not request the list and does not open the subscription. A click finds the entity by id, the same lookup as online. The user sees a "You're offline" message and the date the last list of entities was downloaded. The entities on screen are that list.
+With no network, the root does not request the list and does not open the subscription. The screen paints the snapshot it has. The user sees a "You're offline" message and the date that snapshot was downloaded. The entities on screen are that list.
 
 Coming back online is the ordinary start. The root requests the list, the response replaces the store, and the subscription opens again.
 
@@ -40,4 +44,4 @@ An entity that has never arrived in a list or in a message is not in the store. 
 
 ## Conclusion
 
-One list response fills the store. One subscription keeps that store current. The screen reads the store, including the page opened from the list. A detail request is not part of this flow, and offline is that same read with the list request and the subscription left idle. The cost is a hard reload: the entity page waits for the list the root requests.
+One list response fills the store. One subscription keeps that store current. The screen reads the store, including the page opened from the list. A detail request is not part of this flow, and offline is that same read with the list request and the subscription left idle. A device with no snapshot waits for the list the root requests. A device with a snapshot shows it until that list replaces it.
