@@ -22,7 +22,9 @@ The store is durable on the device. It belongs to the viewer the list was loaded
 
 The entity page never has a request of its own. A click inside the running application reads the store and shows the entity at once.
 
-A hard reload and a pasted link are the same entry. If the snapshot contains the open id, the screen paints that entity at once and does not wait for the network. The root requests the full list. The snapshot carries the time of its latest write. A stored list sets that time, and so does an applied message. Until the arriving list replaces the store, the screen says the rows are that snapshot and shows that time. The arriving list replaces the store, the message goes away, and every screen follows the new list. Messages on that same response then apply in arrival order.
+A hard reload and a pasted link are the same entry. If the snapshot contains the open id, the screen paints that entity at once and does not wait for the network. The root requests the full list. The snapshot carries the time of its latest write. A stored list sets that time, and so does an applied message. While that list is in flight, the store stays the snapshot. The rows on screen stay the snapshot rows. The open entity stays the snapshot row for its id. The screen says the rows are that snapshot and shows that time.
+
+The arriving list replaces the store. The snapshot message goes away, and every screen follows the new list. Messages on that same response then apply in arrival order, including a message that names an id the list did not carry. An add or a replace writes the row. A remove for an id that is not there leaves the store.
 
 If the snapshot lacks the id, or the device has no snapshot, the page waits for that list. There is nothing else to paint. The open with no snapshot is the slow one.
 
@@ -30,7 +32,15 @@ If the list request fails, the screen keeps the store it already has. The messag
 
 ## When the stream stops
 
-If the subscription drops and the device can send a request, the client stops reading that response and requests the list again. The new response is a new list followed by its own messages. Until that list arrives, the screen keeps reading the store it already has and keeps the snapshot message. The arriving list replaces the store. A message from the dropped response is not applied after that replacement. Messages on the new response apply after the new list, in arrival order. If the request fails, the screen keeps the store and the snapshot message.
+If the subscription drops and the device can send a request, the client stops reading that response and requests the list again. The new response is a new list followed by its own messages. Until that list arrives, the screen keeps reading the store it already has and keeps the snapshot message. The rows already painted stay. The screen shows the time of the latest write. A message from the response the client has stopped reading is not applied.
+
+If the new list arrives while messages from the previous response are still in flight, the list replaces the store and those messages are not applied. A message applies only after the list on its own response, and only while the client is still reading that response and that list is still the store. After the store has been replaced, a message from the dropped response is not applied, whether or not the new list carries the id that message names.
+
+Messages on the new response apply after the new list, in arrival order, including a message that names an id the list did not carry. An add or a replace writes the row. A remove for an id that is not there leaves the store.
+
+If the client has more than one list request open, the list that arrives replaces the store, and a later list replaces it again. Messages apply on the response whose list is the store, in arrival order. A message from a response whose list is no longer the store is not applied, including one still in flight when the later list arrived.
+
+If the request fails, the screen keeps the store and the snapshot message.
 
 With no network, the root sends nothing.
 
