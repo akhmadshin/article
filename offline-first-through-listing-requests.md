@@ -1,10 +1,10 @@
 # You might not need detail requests
 
-With a connection, the root fills one store in two steps. First a list. Then a live subscription. The screen reads the entity from that store. Offline, the root sends neither. This flow is for a bounded list, one the client can store in full.
+Some applications have one main entity, and the rest of the application is built around it. This flow fits when that entity has no field of very long text, such as a long article or a book, and when there are no more than a thousand of them. The root loads the whole list once and keeps that request out of navigation. Soft navigation is instant. Offline reading uses the list stored on the device. An entity card can show more fields, because each row already carries them.
 
 ## The list is a snapshot
 
-The root of the application requests the list of entities and outlives the list page and the entity page. Each item carries every field the detail screen shows. The fields are short, with no long text. The list that fits this flow is a bounded working set, on the order of tens or a few hundred records: a team's tasks, the devices on one site, a short catalog, a patient's recent visits. A catalog of tens of thousands does not belong in one response. The client stores the response. Every screen reads that store. Opening an item finds it by id and draws it. Soft navigation does not send another network request.
+The root of the application requests the list of entities and outlives the list page and the entity page. Each item carries every field the detail screen shows. The fields are short. The list holds at most a thousand records: a team's tasks, the devices on one site, a short catalog, a patient's recent visits. A catalog of tens of thousands does not belong in one response. The client stores the response. Every screen reads that store. Opening an item finds it by id and draws it. Soft navigation does not send another network request.
 
 ## The subscription is the stream
 
