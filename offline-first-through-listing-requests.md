@@ -1,6 +1,6 @@
 # You might not need detail requests
 
-Some applications have one main entity, and the rest of the application is built around it. This flow fits when that entity has no field of very long text, such as a long article or a book, and when there are no more than a thousand of them. The root loads the whole list once and keeps that request out of navigation. Soft navigation is instant. Offline reading uses the list stored on the device. An entity card can show more fields, because each row already carries them.
+Some applications have one main entity, and the rest of the application is built around it. This flow fits when that entity has no field of very long text, such as a long article or a book, and when there are no more than a thousand of them. The root loads the whole list once and keeps that request out of navigation. Soft navigation is instant. The first open waits for the list. That open is the slow one. A later hard reload or pasted link paints the stored snapshot at once when it contains the open id. Offline reading uses the list stored on the device. An entity card can show more fields, because each row already carries them.
 
 ## The list is a snapshot
 
@@ -8,42 +8,44 @@ The root of the application requests the list of entities and outlives soft navi
 
 ## The subscription is the stream
 
-The root owns the one subscription for this list. It opens after the list is stored. The subscription continues that snapshot. A change after the list is not lost.
+The root owns the one subscription for this list. The list response is the start of that subscription. The client stores the list, and the same response continues with messages. Those messages are the changes after that list. The client applies them in arrival order. A later message for the same id wins. A change after the list arrives on that response.
 
-A message carries the same fields as a list row. It adds an entity, replaces one, or removes one. An applied message does not cause a request. Opening an item does not send a subscription of its own. The screen follows the store.
+A message names an entity by id and carries the same fields as a list row. It adds that id, replaces it, or removes it. The store holds one row per id. An add or a replace writes the row from the message, so a second write for the same id leaves one row. A remove deletes that id. A remove for an id that is not there leaves the store. The same message applied twice leaves the same store. An applied message does not cause a request. Opening an item does not send a subscription of its own. The screen follows the store.
 
 ## The store stays on the device
 
-The store is durable on the device. The entity page never has a request of its own. A click inside the running application reads the store and shows the entity at once.
+The store is durable on the device. It belongs to the viewer the list was loaded for. When the viewer changes, the root discards that list and does not paint it. If the device can send a request, the root requests the list for the viewer who is here. Until that list arrives, the page waits as it does when the device has no snapshot. A failed request does not restore the discarded list.
 
-A hard reload and a pasted link are the same entry. If the snapshot contains the open id, the screen paints that entity at once. The root requests the full list. Until that request finishes, the screen is showing the snapshot. The returning list replaces the store, and every screen follows it.
+The entity page never has a request of its own. A click inside the running application reads the store and shows the entity at once.
 
-If the snapshot lacks the id, or the device has no snapshot, the page waits for that list. There is nothing else to paint.
+A hard reload and a pasted link are the same entry. If the snapshot contains the open id, the screen paints that entity at once and does not wait for the network. The root requests the full list. The snapshot carries the time of its latest write. A stored list sets that time, and so does an applied message. Until the arriving list replaces the store, the screen says the rows are that snapshot and shows that time. The arriving list replaces the store, the message goes away, and every screen follows the new list. Messages on that same response then apply in arrival order.
 
-If the list request fails, the screen keeps the store it already has.
+If the snapshot lacks the id, or the device has no snapshot, the page waits for that list. There is nothing else to paint. The open with no snapshot is the slow one.
+
+If the list request fails, the screen keeps the store it already has. The message stays with that snapshot.
 
 ## When the stream stops
 
-If the subscription drops and the device can send a request, the client requests the list again and subscribes again. Until the request finishes, the screen keeps reading the store it already has. If the request fails, the screen keeps the store.
+If the subscription drops and the device can send a request, the client stops reading that response and requests the list again. The new response is a new list followed by its own messages. Until that list arrives, the screen keeps reading the store it already has and keeps the snapshot message. The arriving list replaces the store. A message from the dropped response is not applied after that replacement. Messages on the new response apply after the new list, in arrival order. If the request fails, the screen keeps the store and the snapshot message.
 
 With no network, the root sends nothing.
 
 ## Offline is the same read
 
-With no network, the root does not request the list and does not open the subscription. If a snapshot is on the device, the screen paints it. The entities on screen are the ones in the store. With no snapshot, there is nothing to paint.
+With no network, the root does not request the list and does not open the subscription. If a snapshot is on the device, the screen paints it, says the rows are that snapshot, and shows the time of its latest write. The entities on screen are the ones in the store. With no snapshot, there is nothing to paint.
 
 Coming back online is the ordinary start. The device can send a request, so the root requests the list as it does when the stream stops.
 
 ## What stays outside this flow
 
-A piece the screen can open without stays on a separate request.
+A part the screen does not need in order to open the entity stays on a separate request. The screen draws the entity from the store whether or not that request succeeds.
 
 An entity that has never arrived in a list or in a message is not in the store. Opening it does not go and fetch it. While a list request is open, a missing id is still a wait. When the list has returned and the id is absent, the page shows that absence. When a message removes the open entity, the page shows that same absence.
 
-Creating and editing still go to the server. The stored list is the read model. The next list response, or the next message, brings the server result back into the store.
+Creating and editing still go to the server. The stored list is the read model. Sending a create or an edit does not change the store. A failed write leaves the store as it is. The next list response, or the next message, brings the server result back into the store. With no network, a create or an edit is not sent.
 
 A row the list never carried, on a catalog too large for one response, is a detail request. That request is outside this flow.
 
 ## Conclusion
 
-One list fills the store. One subscription keeps that store current. The screen reads the store, including the page opened from the list. Offline is that same read with the list request and the subscription left idle. With a connection, a device with no snapshot waits for the list the root requests. With no network, that device paints nothing. A device with a snapshot shows it until the next list replaces it. Use this flow when the working set is the whole list and each row carries the fields the screen shows. Keep a detail request when the row is only a summary, when the list is a page of a larger catalog, or when this flow does not list that collection.
+One list fills the store. That same response continues as the one subscription, and its messages keep the store current. The screen reads the store, including the page opened from the list. Offline is that same read with the list request and the subscription left idle. With a connection, a device with no snapshot waits for the list the root requests. That first open is the slow one. A later hard reload or pasted link paints the stored snapshot at once when it contains the open id, and shows the time of its latest write until the next list replaces it. With no network, a device with no snapshot paints nothing. A device with a snapshot keeps showing it and that time. Use this flow when the working set is the whole list and each row carries the fields the screen shows. Keep a detail request when the row is only a summary, when the list is a page of a larger catalog, or when this flow does not list that collection.
