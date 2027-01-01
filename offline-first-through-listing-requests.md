@@ -4,7 +4,7 @@ Some applications have one main entity, and the rest of the application is built
 
 ## The list is a snapshot
 
-The root of the application requests the list of entities and outlives the list page and the entity page. Each item carries every field the detail screen shows. The fields are short. The list holds at most a thousand records: a team's tasks, the devices on one site, a short catalog, a patient's recent visits. A catalog of tens of thousands does not belong in one response. The client stores the response. Every screen reads that store. Opening an item finds it by id and draws it. Soft navigation does not send another network request.
+The root of the application requests the list of entities and outlives soft navigation. Each item carries every field the detail screen shows. The fields are short. The list holds at most a thousand records: a team's tasks, the devices on one site, a short catalog, a patient's recent visits. A catalog of tens of thousands does not belong in one response. The client stores the response. Every screen reads that store. Opening an item finds it by id and draws it. Soft navigation does not send another network request.
 
 ## The subscription is the stream
 
