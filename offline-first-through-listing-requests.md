@@ -6,6 +6,10 @@ Some applications have one main entity, and the rest of the application is built
 
 The root of the application requests the list of entities and outlives soft navigation. Each item carries every field the detail screen shows. The fields are short. The list holds at most a thousand records: a team's tasks, the devices on one site, a short catalog, a patient's recent visits. A catalog of tens of thousands does not belong in one response. The client stores the response. Every screen reads that store. Opening an item finds it by id and draws it. Soft navigation does not send another network request.
 
+## A thousand rows is the bound
+
+A short-field row is a few hundred bytes to about two kilobytes. A thousand of them is a payload of a few hundred kilobytes to about two megabytes. On a mid-range mobile device, parsing that payload and holding the rows in the store takes on the order of tens of milliseconds and a few megabytes of memory. The store keeps every row. A screen that lists the rows virtualizes them, or otherwise avoids rendering all of them at once. Messages on the open response can add rows. If those adds, or an arriving list, push the store past a thousand records, the pattern is abandoned. That collection does not belong in one response.
+
 ## The subscription is the stream
 
 The root owns the one subscription for this list. The list response is the start of that subscription. The client stores the list, and the same response continues with messages. Those messages are the changes after that list. The client applies them in arrival order. A later message for the same id wins. A change after the list arrives on that response.
