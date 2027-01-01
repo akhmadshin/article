@@ -56,7 +56,7 @@ A part the screen does not need in order to open the entity stays on a separate 
 
 An entity that has never arrived in a list or in a message is not in the store. Opening it does not go and fetch it. While a list request is open, a missing id is still a wait. When the list has returned and the id is absent, the page shows that absence. When a message removes the open entity, the page shows that same absence.
 
-Creating and editing still go to the server. The stored list is the read model. Sending a create or an edit does not change the store. A failed write leaves the store as it is. The next list response, or the next message, brings the server result back into the store. With no network, a create or an edit is not sent.
+Creating and editing still go to the server. The stored list is the read model. The choice for this flow is to leave the store unchanged when a create or an edit is sent. The UI never shows a write the server later rejects. A failed write leaves the store as it is. The next list response, or the next message, brings the server result back into the store. With no network, a create or an edit is not sent. Applying the user's own write locally and reconciling it on the next message is outside this flow.
 
 A row the list never carried, on a catalog too large for one response, is a detail request. That request is outside this flow.
 
