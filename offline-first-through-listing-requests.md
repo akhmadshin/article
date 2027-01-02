@@ -1,6 +1,34 @@
 # You might not need detail requests
 
-Some applications have one main entity, and the rest of the application is built around it. The devices on one site are such a list: one collection, short fields, and no very long text such as a long article or a book. The intended payload is at most a thousand of those short-field rows in one response. Soft navigation, a move inside the running application such as opening one device from the list, is instant because it sends no other network request. The root outlives soft navigation: it loads the whole list once, on a long-lived HTTP response that begins with the list and then carries the later change messages, and it keeps that request out of those moves. The first open waits for the list and is the slow one. A later hard reload or pasted link is a fresh load of the page, in the browser or from an address opened outside the running application, and it paints the snapshot, the copy of the list kept on the device, at once when that snapshot contains the open id. Offline reading uses that snapshot, and an entity card can show more fields, because each row already carries them.
+Some applications have one main entity, and the rest of the application is built around it. If that entity doesn't have fields with long text (if it's not a long-article/book) and bellow 1000 entries, load its whole data in the listing request. In that article I describe architecture I choose to built such single-entity-centric app.
+
+## Make listing requests return detail data
+
+It might sound crazy and counter-intuitive, like breaking some law of web development. Usually listing requests are made to have fraction part of data while detail requests have full data. When listing requests response with full data, detail requests are redundant. It helped me greatly reduce amount of requests send to the server via prefetching.
+
+## Load entities in \_\_root.tsx
+
+Since that app is made for single entity, fetching its data in the root layout makes sense. App get entity data through the store, it never tries to fetch it directly; client-navigation never triggers entity fetch. Navigation to entity detail, finds it by id in the store and draws it.
+
+## Further updates through WebSocket
+
+I made entity list request return timestamp of response. I pass it to WebSocket connection to get updates from that time. When heartbeat (I used stomp.js) or network is lost, socket connection is compromised; I close socket connection, fetch listing request and subscribe again.
+
+## The store stays on the device
+
+&#x20;The store is durable on the device, it outlives user session. Opening app for a second time will use data from the store while listing request is loading.&#x20;
+
+## Offline is the same read
+
+With no network, the root does not request the list and does not open the subscription. If a snapshot is on the device, it's used to render app. With no snapshot, there is nothing to paint, so I show skeletons.
+
+## Snapshot data message
+
+Whenever app renders data from the store, at the top of the screen I show message "Reading data from HH:MM" (HH:MM -- time when data is loaded).&#x20;
+
+ 
+
+ 
 
 ## The list is a snapshot
 
@@ -16,19 +44,7 @@ The root owns the one subscription for this list. The list response is the start
 
 A message names an entity by id, carries the same fields as a list row, and adds that id, replaces it, or removes it. The store holds one row per id. An add or a replace writes the row from the message. A remove for an id that is not there leaves the store. The same message applied twice leaves the same store. An applied message does not cause a request. Opening an item does not send a subscription of its own.
 
-## The store stays on the device
-
-The store is durable on the device and belongs to the viewer the list was loaded for. When the viewer changes, the root discards that list and does not paint it. If the device can send a request, the root requests the list for the viewer who is here. Until that list arrives, the page waits as it does when the device has no snapshot. A failed request does not restore the discarded list.
-
-The entity page never has a request of its own.
-
-A hard reload and a pasted link are the same entry. If the snapshot contains the open id, the screen paints that entity at once and does not wait for the network. The root requests the full list. The snapshot carries the time of its latest write. A stored list sets that time, and so does an applied message. While that list is in flight, the store stays the snapshot. The screen says the rows are that snapshot and shows that time.
-
-The arriving list replaces the store, and the snapshot message goes away.
-
-If the snapshot lacks the id, or the device has no snapshot, the page waits for that list. There is nothing else to paint. The open with no snapshot is the slow one.
-
-If the list request fails, the screen keeps the store it already has and the snapshot message.
+ 
 
 ## When the stream stops
 
@@ -42,11 +58,9 @@ If the request fails, the screen keeps the store and the snapshot message.
 
 With no network, the root sends nothing.
 
-## Offline is the same read
+ 
 
-With no network, the root does not request the list and does not open the subscription. If a snapshot is on the device, the screen paints it, says the rows are that snapshot, and shows the time of its latest write. With no snapshot, there is nothing to paint.
-
-Coming back online is the ordinary start. The device can send a request, so the root requests the list as it does when the stream stops.
+Coming back online is the ordinary start. The root requests the list and starts subscription.
 
 ## What stays outside this flow
 
